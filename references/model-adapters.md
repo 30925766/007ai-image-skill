@@ -30,6 +30,28 @@
 
 这些检查不上传或创建任务。`configured: true` 仅说明本地保存了非空密钥，`key_validated: false` 明确说明未联网验证。正式上传若服务端拒绝密钥，提示更新有效 Key，不打印密钥或完整请求。
 
+## 已验证的 GPT Image Zy 模型
+
+来源：https://snskj3j8df.apifox.cn/546568947e0，核对日期 2026-12-11。
+适用服务域名：007.007ai.cc。只对精确模型 ID 应用，不能推及名字相似的其他模型。
+
+模型：`gptimage2_zy`、`gptimage2.5_zy`、`gptimage2.6_zy`。
+创建：`POST /v1/videos`；查询：`GET /v1/videos/{task_id}`。
+
+这些模型使用顶层字段，不使用 `metadata`：
+
+```json
+{
+  "model": "gptimage2.5_zy",
+  "prompt": "生成一个简约网站图标",
+  "aspect_ratio": "1:1"
+}
+```
+
+参考图使用顶层 `images`，每个模型最多 8 张公网 HTTP(S) 图片。`gptimage2_zy` 支持 `resolution` 为 1K、2K、4K；`gptimage2.5_zy` 固定 1K，省略 `resolution`；`gptimage2.6_zy` 支持 1K、2K、4K，并可传 `output_format: "gif"` 生成 GIF。
+
+远端目录中新出现、但没有精确 profile 的模型会标记为未验证并停止提交，避免根据错误响应猜测字段或重复扣费。
+
 ## 错误处理
 
 - 必须上传但缺少 Key：停止提交，显示注册及 API Key 配置指引。

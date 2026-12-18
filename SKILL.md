@@ -74,15 +74,16 @@ banana_2_z_yb、banana_2_2k_z_yb、banana_2_4k_z_yb、banana_pro_1k_z_yb、banan
    - 模型名包含 `banana` 时：`family` 填 `nano-banana`（走 `metadata.aspectRatio`），支持 15 种比例。
    - 模型名包含 `gpt` 或 `image` 时：`family` 填 `gpt-image-2`（走 `metadata.aspect_ratio`），支持 10 种比例。
    - `size_mode` 统一为 `ratio`，`transport` 统一为 `video-async`，`api_model` 与 `id` 相同。
+   - 远端新发现且没有精确适配配置的模型标记为 `unverified`，只允许展示和查看选项，不得直接提交任务；必须先补充开发文档或已验证的模型 profile。
 4. **手动/服务端兜底**：若用户报出的模型 ID 不在清单且上述接口未包含，可访问 007AI 服务端 `GET /v1/models` 核对（需带浏览器 User-Agent），确认存在后按上述规则补入 `models.json` 使用。
 
-通常模型档位已编码在模型 ID 中，使用 --ratio，不使用旧参数 --image-tier。例外：已验证的 `gptimage2.5flare_gr` 支持独立尺寸，必须明确指定 `--image-size 1K|2K|4K`，不得隐藏默认值。用户已给模型、比例、尺寸、张数时直接采用，不重复要求选择。专用适配参见 [模型接口说明](references/model-adapters.md)。
+通常模型档位已编码在模型 ID 中，使用 --ratio，不使用旧参数 --image-tier。已验证的 `gptimage2_zy`、`gptimage2.6_zy` 使用顶层 `aspect_ratio`，并分别支持 `resolution`；已验证的 `gptimage2.5_zy` 固定 1K，省略 `resolution`。已验证的 `gptimage2.5flare_gr` 使用顶层 `aspect_ratio`、`image_size`、`images`。用户已给模型、比例、尺寸、张数时直接采用，不重复要求选择。专用适配参见 [模型接口说明](references/model-adapters.md)。
 
 ## 参数要求
 
 - 必填：--model、--ratio、--count、--prompt。
 - 图生图可追加：--image '<本地图片路径、URL 或 data URL>'。
-- 普通 GPT Image 请求使用 metadata.aspect_ratio；`gptimage2.5flare_gr` 使用顶层 `aspect_ratio`、`image_size`、`images`，不得使用 metadata 或 input_reference。
+- 普通 GPT Image 请求使用 metadata.aspect_ratio；`gptimage2_zy`、`gptimage2.5_zy`、`gptimage2.6_zy` 使用顶层 `aspect_ratio`，参考图使用顶层 `images`；`gptimage2.5flare_gr` 使用顶层 `aspect_ratio`、`image_size`、`images`，这些模型不得使用 metadata 或 input_reference。
 - Nano Banana 请求使用 metadata.aspectRatio。
 - 普通模型参考图放入 metadata.urls，支持 Base64 data URL 或可访问 URL，最多 5 张；专用模型使用其已验证字段及输入约束。当前命令行 --image 接受一张参考图。
 - 不为模型、比例、张数或提示词使用隐藏默认值。
@@ -140,6 +141,7 @@ banana_2_z_yb、banana_2_2k_z_yb、banana_2_4k_z_yb、banana_pro_1k_z_yb、banan
 - 配置检查：`run_007ai_image.ps1 --check-image-host`。模型能力覆盖：`--set-model-image-input <model-id> <base64|public_url|unknown> <base-url>`。单次明确指定方式可使用 `--image-input base64` 或 `--image-input public_url`；默认 `auto` 在能力未知时先试 Base64，仅对明确的 Base64 不支持错误回退图床。
 - 预演模式不得上传图片或创建任务；生成异常不得自动重新创建任务，避免重复扣费。任务超时优先查询原任务状态。
 - `unsupported request field: metadata` 或 `input_reference` 是接口字段不兼容，不是 Base64 拒绝；不能据此上传图床或更换模型重试。明确的 Base64 拒绝且未取得任务 ID 时才允许一次图床回退。
+- 模型接口适配按精确模型 ID 和 `scripts/model-profiles.json` 选择；未知模型不会根据错误响应盲目改字段重试，也不会自动重复提交。
 
 ## 常用命令
 

@@ -1,4 +1,46 @@
 {
+  "gptimage2_zy": {
+    "request_schema": "flat-aspect-ratio",
+    "image_input": "public_url",
+    "requires_reference_url": true,
+    "allowed_image_sizes": ["1K", "2K", "4K"],
+    "allowed_ratios": ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9"],
+    "provider_hosts": ["007.007ai.cc"],
+    "source": "https://snskj3j8df.apifox.cn/546568947e0",
+    "verified_on": "2026-12-11"
+  },
+  "gptimage2.5_zy": {
+    "request_schema": "flat-aspect-ratio",
+    "image_input": "public_url",
+    "requires_reference_url": true,
+    "fixed_image_size": "1K",
+    "allowed_ratios": ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9"],
+    "provider_hosts": ["007.007ai.cc"],
+    "source": "https://snskj3j8df.apifox.cn/546568947e0",
+    "verified_on": "2026-12-11"
+  },
+  "gptimage2.6_zy": {
+    "request_schema": "flat-aspect-ratio",
+    "image_input": "public_url",
+    "requires_reference_url": true,
+    "allowed_image_sizes": ["1K", "2K", "4K"],
+    "allowed_output_formats": ["gif"],
+    "allowed_ratios": ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9"],
+    "provider_hosts": ["007.007ai.cc"],
+    "source": "https://snskj3j8df.apifox.cn/546568947e0",
+    "verified_on": "2026-12-11"
+  },
+  "nanobanana2.1_gr": {
+    "request_schema": "gr-flat",
+    "image_input": "public_url",
+    "requires_reference_url": true,
+    "https_reference_only": true,
+    "allowed_image_sizes": ["1K", "2K", "4K"],
+    "allowed_ratios": ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9"],
+    "provider_hosts": ["007.007ai.cc"],
+    "source": "https://snskj3j8df.apifox.cn/531091446e0",
+    "verified_on": "2026-11-12"
+  },
   "gptimage2.6_gr": {
     "request_schema": "gr-flat",
     "image_input": "public_url",

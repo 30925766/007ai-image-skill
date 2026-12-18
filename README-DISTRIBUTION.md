@@ -1,6 +1,8 @@
 # 007AI Image Skill 分发版
 
-当前版本：**1.1**。支持 Windows PowerShell 与 macOS Bash 入口。
+当前版本：**1.3.3**。支持 Windows PowerShell 与 macOS Bash 入口。
+
+此分发版不包含内置或兜底 API Key。用户必须自行配置 007AI Key；需要参考图公网托管时，另行配置 imgBB Key。
 
 macOS 使用 `bash scripts/run_007ai_image.sh` 代替下文的 `scripts\run_007ai_image.ps1`，参数相同。例如：
 

@@ -85,6 +85,8 @@ def model_from_remote_name(name: object) -> dict | None:
         "api_model": model_id,
         "size_mode": "ratio",
         "allowed_ratios": list(ratios),
+        "request_schema": "unverified",
+        "verification_status": "unverified",
     }
 
 
@@ -99,16 +101,28 @@ def sync_remote_models(local_models: dict[str, dict]) -> dict[str, dict]:
     try:
         with urllib.request.urlopen(request, timeout=REMOTE_MODEL_TIMEOUT) as response:
             payload = json.loads(response.read().decode("utf-8", errors="replace"))
-        category = payload.get("图片异步")
-        raw_models = category.get("models") if isinstance(category, dict) else category
-        if not isinstance(raw_models, list):
-            raise ValueError("图片异步分类格式无效")
+        if not isinstance(payload, dict):
+            raise ValueError("模型目录格式无效")
+        raw_models = []
+        found_category = False
+        for category_name in ("图片异步", "GPT-image-异步", "NanoBanana-异步"):
+            if category_name not in payload:
+                continue
+            found_category = True
+            category = payload[category_name]
+            category_models = category.get("models") if isinstance(category, dict) else category
+            if not isinstance(category_models, list):
+                raise ValueError(f"{category_name}分类格式无效")
+            raw_models.extend(category_models)
+        if not found_category:
+            raise ValueError("未找到异步图片分类")
         synced = {}
         for item in raw_models:
             name = item.get("name") if isinstance(item, dict) else item
             model = model_from_remote_name(name)
             if model:
-                synced[model["id"]] = model
+                local_model = local_models.get(model["id"], {})
+                synced[model["id"]] = {**model, **local_model, "id": model["id"]}
         if not synced:
             raise ValueError("图片异步分类为空")
         return synced
@@ -125,7 +139,11 @@ def load_runtime_models() -> dict[str, dict]:
         if provider_host not in profile["provider_hosts"]:
             continue
         model = models.get(model_id) or model_from_remote_name(model_id)
-        models[model_id] = {**model, **profile}
+        models[model_id] = {
+            **model,
+            **profile,
+            "verification_status": profile.get("verification_status", "verified"),
+        }
     return models
 
 
@@ -344,7 +362,26 @@ def validate_count(count: int | None) -> int:
     return count
 
 
-def validate_image_size(model: dict, image_size: str | None) -> str | None:
+def validate_output_format(model: dict, output_format: str | None) -> str | None:
+    if not output_format:
+        return None
+    allowed = model.get("allowed_output_formats") or []
+    if output_format not in allowed:
+        if allowed:
+            choices = "、".join(allowed)
+            raise RuntimeError(f"模型 {model['id']} 不支持输出格式 {output_format}，可用格式: {choices}")
+        raise RuntimeError(f"模型 {model['id']} 不支持独立输出格式参数。")
+    return output_format
+
+
+def validate_image_size(model: dict, image_size: str | None, output_format: str | None = None) -> str | None:
+    if output_format == "gif" and "gif" in (model.get("allowed_output_formats") or []):
+        if image_size:
+            raise RuntimeError(f"模型 {model['id']} 生成 GIF 时必须省略 --image-size。")
+        return None
+    fixed = model.get("fixed_image_size")
+    if fixed and image_size:
+        raise RuntimeError(f"模型 {model['id']} 固定使用 {fixed}，无需指定 --image-size。")
     allowed = model.get("allowed_image_sizes")
     if allowed and image_size not in allowed:
         raise RuntimeError(f"模型 {model['id']} 需要明确指定 --image-size，可用值: {'、'.join(allowed)}")
@@ -354,7 +391,13 @@ def validate_image_size(model: dict, image_size: str | None) -> str | None:
 
 
 def build_async_payload(model: dict, prompt: str, ratio: str, image: str | None, image_source: str | None = None, image_size: str | None = None, output_format: str | None = None) -> dict:
-    validate_image_size(model, image_size)
+    validate_image_size(model, image_size, output_format)
+    schema = model.get("request_schema", "metadata")
+    if schema == "unverified":
+        raise RuntimeError(
+            f"模型 {model['id']} 已被远端目录发现，但接口适配尚未验证；"
+            "为避免错误请求和重复扣费，暂不提交。请先补充该模型的开发文档或适配配置。"
+        )
     if model.get("request_schema") == "gr-flat":
         payload = {"model": model["api_model"], "prompt": prompt, "aspect_ratio": ratio, "image_size": image_size}
         if output_format:
@@ -363,6 +406,27 @@ def build_async_payload(model: dict, prompt: str, ratio: str, image: str | None,
             source = image_source or image
             if not source.startswith("https://"):
                 raise RuntimeError("当前模型的参考图必须是公网 HTTPS URL，请先使用图床转换。")
+            payload["images"] = [source]
+        return payload
+    if schema == "flat-aspect-ratio":
+        is_gif = output_format == "gif" and "gif" in (model.get("allowed_output_formats") or [])
+        payload = {"model": model["api_model"], "prompt": prompt}
+        if not is_gif:
+            payload["aspect_ratio"] = ratio
+        if image_size and not is_gif:
+            payload["resolution"] = image_size
+        if output_format:
+            allowed_formats = model.get("allowed_output_formats") or []
+            if output_format not in allowed_formats:
+                raise RuntimeError(
+                    f"模型 {model['id']} 不支持输出格式 {output_format}，"
+                    f"可用格式: {'、'.join(allowed_formats)}"
+                )
+            payload["output_format"] = output_format
+        if image:
+            source = image_source or image
+            if not isinstance(source, str) or not source.startswith(("http://", "https://")):
+                raise RuntimeError("当前模型的参考图必须是公网 HTTP(S) URL，请先使用图床转换。")
             payload["images"] = [source]
         return payload
     metadata = {"urls": [image_source or normalize_image_source(image)] if image else []}
@@ -419,7 +483,7 @@ def generate_async(api_key: str, base_url: str, model: dict, prompt: str, image:
         raise RuntimeError("逐张提示词数量必须与 --count 一致，且每条提示词不能为空。")
     if series_plan:
         prompts = [series_plan["style_prompt"] + "\n\n本张内容：\n" + item for item in prompts]
-    validate_image_size(model, image_size)
+    validate_image_size(model, image_size, output_format)
     preflight = reference_preflight(image, model, base_url, image_input)
     if preflight.get("warning"):
         sys.stderr.write("参考图能力尚未确认；当前先尝试 Base64，公网地址回退暂不可用。\n"
@@ -463,7 +527,7 @@ def generate_async(api_key: str, base_url: str, model: dict, prompt: str, image:
         result["dry_run"] = True
         result["payload"] = payload
         if image:
-            if model.get("request_schema") == "gr-flat":
+            if model.get("request_schema") in {"gr-flat", "flat-aspect-ratio"}:
                 result["payload"]["images"] = ["https://imgbb.example.invalid/reference/<dry-run>"]
             else:
                 result["payload"]["metadata"]["urls"] = ["<reference-redacted>"]
@@ -546,8 +610,11 @@ def summarize_model(model: dict) -> dict:
         "allowed_ratios": ratios,
         "display_options": [{"category": "画面比例", "display": ratio, "value": ratio} for ratio in ratios],
         "request_schema": model.get("request_schema", "metadata"),
+        "verification_status": model.get("verification_status", "verified"),
         "image_input": model.get("image_input", "unknown"),
         "allowed_image_sizes": model.get("allowed_image_sizes", []),
+        "fixed_image_size": model.get("fixed_image_size"),
+        "allowed_output_formats": model.get("allowed_output_formats", []),
     }
 
 
@@ -733,9 +800,13 @@ def main() -> None:
         return
     if model["transport"] != "video-async":
         raise RuntimeError(f"模型 {model['id']} 不是异步图片模型。")
+    validate_output_format(model, args.output_format)
     if bool(args.prompt) == bool(args.prompts_file):
         raise RuntimeError("--prompt 与 --prompts-file 必须且只能提供一个。")
-    ratio = validate_ratio(model, args.ratio)
+    if args.output_format == "gif" and "gif" in (model.get("allowed_output_formats") or []):
+        ratio = args.ratio or "auto"
+    else:
+        ratio = validate_ratio(model, args.ratio)
     count = validate_count(args.count)
     prompts = None
     if args.prompts_file:

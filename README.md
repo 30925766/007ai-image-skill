@@ -1,5 +1,7 @@
 # 007AI Image Skill
 
+当前版本：**1.3.3** · [下载无兜底 key 分发包](https://github.com/30925766/007ai-image-skill/releases/download/v1.3.3/007ai-image-skill-v1.3.3.zip)
+
 通过 007AI 异步图片接口完成文生图、参考图编辑和批量生图的 Codex Skill，支持 GPT Image、Nano Banana 及专用模型适配。
 
 **本仓库为无内置密钥、无密钥兜底的分发版。** 使用前必须配置自己的 007AI API Key；需要上传参考图时，还需配置自己的 imgBB API Key。
@@ -46,7 +48,7 @@ git clone https://github.com/30925766/007ai-image-skill.git "$HOME/.codex/skills
 
 ### 使用分发包
 
-下载 `007ai-image-skill` ，将其中的 `007ai-image-skill` 目录解压到：
+下载 [V1.3.3 无兜底 key 分发包](https://github.com/30925766/007ai-image-skill/releases/download/v1.3.3/007ai-image-skill-v1.3.3.zip)，将其中的 `007ai-image-skill` 目录解压到：
 
 ```text
 %USERPROFILE%\.codex\skills\007ai-image-skill
@@ -193,6 +195,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_007ai_image.ps
 - macOS 使用独立的 `.config/runtime-macos.json`，不覆盖 Windows 运行环境配置。
 - macOS 生成成功后通过 Finder 定位图片。
 - 保持无内置密钥、无密钥兜底的分发方式。
+
+### 1.3.3 更新
+
+- 增加 GPT Image 专用请求格式和尺寸选项适配。
+- 兼容拆分后的远程异步图片模型目录，同时保留本地已验证适配配置。
+- 未验证的远程新模型只展示和检查选项，不会直接创建任务。
+- 补充模型目录与请求适配测试。
+- 分发包不包含密钥、本地配置、缓存或已生成图片。
 
 - [Skill 完整工作流](SKILL.md)
 - [分发说明](README-DISTRIBUTION.md)
